@@ -8,11 +8,37 @@ class PID:
         self.gain_int = gain_int
         self.sensor_period = sensor_period
         # TODO: define additional attributes you might need
+        self.output_limits = output_limits
+        self.last_errors = [0]*200
+        self.i = 0
+        self.sum_errors = 0
         # END OF TODO
 
 
     # TODO: implement function which computes the output signal
     # The controller should output only in the range of output_limits
     def output_signal(self, commanded_variable: float, sensor_readings: list[float]) -> float:
-        return 0
+        error = commanded_variable - sensor_readings[0]
+        error_prev = commanded_variable - sensor_readings[1]
+        error_der = (error-error_prev)/self.sensor_period
+        
+        self.sum_errors -= self.last_errors[self.i]
+        self.last_errors[self.i] = error*self.sensor_period
+        self.sum_errors += self.last_errors[self.i]
+        self.i = (self.i+1)%200
+        error_int = self.sum_errors
+        
+        #  print(" "*50+"error", error)
+        #  print(" "*50, self.gain_prop*error)
+        #  print(" "*50, self.gain_der*error_der)
+        #  print(" "*50, self.gain_int*error_int)
+        #  print("x"*50, self.sensor_period)
+        #  print()
+        
+        output = self.gain_prop*error + self.gain_der*error_der + self.gain_int*error_int
+        
+        output = min(output, self.output_limits[1])
+        output = max(output, self.output_limits[0])
+        
+        return output
     # END OF TODO

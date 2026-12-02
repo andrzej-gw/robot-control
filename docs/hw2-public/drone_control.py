@@ -56,18 +56,34 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
 
     # TODO: Design PID control
     pid_roll = PID(
-        gain_prop = 0, gain_int = 0, gain_der = 0,
-        sensor_period = model.opt.timestep, output_limits=(-100, 100)
+        gain_prop = 0.1, gain_der = 0.1, gain_int = 0.01,
+        sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
     pid_pitch = PID(
-        gain_prop = 0, gain_int = 0, gain_der = 0,
-        sensor_period = model.opt.timestep, output_limits=(-100, 100)
+        gain_prop = 0.1, gain_der = 0.1, gain_int = 0.01,
+        sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
     pid_yaw = PID(
-        gain_prop = 0, gain_int = 0, gain_der = 0,
-        sensor_period = model.opt.timestep, output_limits=(-100, 100)
+        gain_prop = 0.1, gain_der = 0.1, gain_int = 0.01,
+        sensor_period = model.opt.timestep, output_limits=(-10, 10)
+    )
+    
+    
+    pid_x = PID(
+        gain_prop = 20, gain_der = 100, gain_int = 5,
+        sensor_period = model.opt.timestep, output_limits=(-5, 5)
+    )
+
+    pid_y = PID(
+        gain_prop = 20, gain_der = 100, gain_int = 5,
+        sensor_period = model.opt.timestep, output_limits=(-5, 5)
+    )
+
+    pid_z = PID(
+        gain_prop = 10, gain_der = 10, gain_int = 10,
+        sensor_period = model.opt.timestep, output_limits=(0, 5)
     )
     # END OF TODO
 
@@ -82,6 +98,29 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
     )
 
     # TODO: Define additional variables if needed
+    my_pos_targets = []
+    my_yaw_angle_targets = []
+    for i, p, a in zip(range(5), pos_targets, yaw_angle_targets):
+        if 0<i and i<4:
+            alpha = np.radians(0)
+            entry = [p[0] + 0.4*np.cos(alpha) - 0*np.sin(alpha),
+                     p[1] + 0.4*np.sin(alpha) + 0*np.cos(alpha),
+                     p[2]]
+            my_pos_targets.append(entry)
+            my_yaw_angle_targets.append(a)
+            
+            alpha = np.radians(180)
+            exitt = [p[0] + 0.4*np.cos(alpha) - 0*np.sin(alpha),
+                     p[1] + 0.4*np.sin(alpha) + 0*np.cos(alpha),
+                     p[2]]
+            my_pos_targets.append(exitt)
+            my_yaw_angle_targets.append(a)   
+        
+        else:
+            my_pos_targets.append(p)
+            my_yaw_angle_targets.append(a)
+                 
+    stage = 0
     # END OF TODO
 
     for _ in range(SIM_TIME):
@@ -94,27 +133,45 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
             break
 
         # TODO: define the current target position
-        pos_target = pos_targets[0].copy()
+        
+        # check if we have reached target
+        pos_target = my_pos_targets[stage].copy()
+        if np.linalg.norm(np.array(current_pos) - np.array(my_pos_targets[stage])) < 0.3 and stage+1<len(my_pos_targets):
+            stage+=1
+            pos_target = my_pos_targets[stage].copy()
+            
+        #  pos_target = [0,1,1]
         # END OF TODO
 
         # TODO: use PID controllers to steer the drone
-        desired_thrust = 3.2496
+        desired_x = pos_target[0]
+        desired_y = pos_target[1]
+        desired_z = pos_target[2]
+        
+        alpha = np.radians(-current_orien[2])
+        desired_xR = desired_x*np.cos(alpha) - desired_y*np.sin(alpha)
+        desired_yR = desired_x*np.sin(alpha) + desired_y*np.cos(alpha)
+        current_posR = [current_pos[0]*np.cos(alpha) - current_pos[1]*np.sin(alpha),
+                        current_pos[0]*np.sin(alpha) + current_pos[1]*np.cos(alpha)]
+        previous_posR = [previous_pos[0]*np.cos(alpha) - previous_pos[1]*np.sin(alpha),
+                        previous_pos[0]*np.sin(alpha) + previous_pos[1]*np.cos(alpha)]
+        
+        desired_thrust = pid_z.output_signal(desired_z, [current_pos[2], previous_pos[2]])#3.2496
+        desired_pitch = pid_x.output_signal(desired_xR, [current_posR[0], previous_posR[0]])
+        desired_roll = -pid_y.output_signal(desired_yR, [current_posR[1], previous_posR[1]])
+        desired_yaw = my_yaw_angle_targets[stage]
 
-        desired_roll = 0
-        desired_pitch = 0
-        desired_yaw = 0
-
-        roll_thrust = pid_roll.output_signal(desired_roll, [current_orien[0], previous_orien[0]])
-        pitch_thrust = pid_pitch.output_signal(desired_pitch, [current_orien[1], previous_orien[1]])
-        yaw_thrust = -pid_yaw.output_signal(desired_yaw, [current_orien[2], previous_orien[2]])
+        roll_thrust = -pid_roll.output_signal(desired_roll, [current_orien[0], previous_orien[0]])
+        pitch_thrust = -pid_pitch.output_signal(desired_pitch, [current_orien[1], previous_orien[1]])
+        yaw_thrust = pid_yaw.output_signal(desired_yaw, [current_orien[2], previous_orien[2]])
         # END OF TODO
 
         # For debugging purposes you can uncomment, but keep in mind that this slows down the simulation
 
-        # data = np.array([pos_target + [desired_roll, desired_pitch, desired_yaw], np.concat([current_pos, current_orien])]).T
-        # row_names = ["x", "y", "z", "roll", "pitch", "yaw"]
-        # headers = ["desired", "current"]
-        # print(pd.DataFrame(data, index=row_names, columns=headers))
+        #  data = np.array([pos_target + [desired_roll, desired_pitch, desired_yaw], np.concat([current_pos, current_orien])]).T
+        #  row_names = ["x", "y", "z", "roll", "pitch", "yaw"]
+        #  headers = ["desired", "current"]
+        #  print(pd.DataFrame(data, index=row_names, columns=headers))
 
         drone_simulator.sim_step(
             desired_thrust, roll_thrust=roll_thrust,

@@ -56,12 +56,12 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
 
     # TODO: Design PID control
     pid_roll = PID(
-        gain_prop = 0.05, gain_der = 0.05, gain_int = 0.0,
+        gain_prop = 0.22, gain_der = 0.08, gain_int = 0.0,
         sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
     pid_pitch = PID(
-        gain_prop = 0.05, gain_der = 0.05, gain_int = 0.0,
+        gain_prop = 0.22, gain_der = 0.08, gain_int = 0.0,
         sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
@@ -72,13 +72,13 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
     
     
     pid_x = PID(
-        gain_prop = 20, gain_der = 70, gain_int = 0,
-        sensor_period = model.opt.timestep, output_limits=(-100, 100)
+        gain_prop = 5, gain_der = 10, gain_int = 0,
+        sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
     pid_y = PID(
-        gain_prop = 20, gain_der = 70, gain_int = 0,
-        sensor_period = model.opt.timestep, output_limits=(-100, 100)
+        gain_prop = 5, gain_der = 10, gain_int = 0,
+        sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
     pid_z = PID(

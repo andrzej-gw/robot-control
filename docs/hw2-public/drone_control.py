@@ -56,29 +56,29 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
 
     # TODO: Design PID control
     pid_roll = PID(
-        gain_prop = 0.1, gain_der = 0.1, gain_int = 0.01,
+        gain_prop = 0.05, gain_der = 0.05, gain_int = 0.0,
         sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
     pid_pitch = PID(
-        gain_prop = 0.1, gain_der = 0.1, gain_int = 0.01,
+        gain_prop = 0.05, gain_der = 0.05, gain_int = 0.0,
         sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
     pid_yaw = PID(
-        gain_prop = 0.1, gain_der = 0.1, gain_int = 0.01,
+        gain_prop = 0.05, gain_der = 0.1, gain_int = 0.0,
         sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
     
     
     pid_x = PID(
-        gain_prop = 20, gain_der = 100, gain_int = 5,
-        sensor_period = model.opt.timestep, output_limits=(-5, 5)
+        gain_prop = 20, gain_der = 70, gain_int = 0,
+        sensor_period = model.opt.timestep, output_limits=(-100, 100)
     )
 
     pid_y = PID(
-        gain_prop = 20, gain_der = 100, gain_int = 5,
-        sensor_period = model.opt.timestep, output_limits=(-5, 5)
+        gain_prop = 20, gain_der = 70, gain_int = 0,
+        sensor_period = model.opt.timestep, output_limits=(-100, 100)
     )
 
     pid_z = PID(
@@ -102,17 +102,17 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
     my_yaw_angle_targets = []
     for i, p, a in zip(range(5), pos_targets, yaw_angle_targets):
         if 0<i and i<4:
-            alpha = np.radians(0)
-            entry = [p[0] + 0.4*np.cos(alpha) - 0*np.sin(alpha),
-                     p[1] + 0.4*np.sin(alpha) + 0*np.cos(alpha),
-                     p[2]]
+            alpha = np.radians(a)
+            rotation = np.array([
+                [np.cos(alpha), -np.sin(alpha), 0],
+                [np.sin(alpha),  np.cos(alpha), 0],
+                [0, 0, 1]
+            ])
+            entry = p + rotation @ np.array([0.5, 0, 0])
             my_pos_targets.append(entry)
             my_yaw_angle_targets.append(a)
             
-            alpha = np.radians(180)
-            exitt = [p[0] + 0.4*np.cos(alpha) - 0*np.sin(alpha),
-                     p[1] + 0.4*np.sin(alpha) + 0*np.cos(alpha),
-                     p[2]]
+            exitt = p - rotation @ np.array([0.5, 0, 0])
             my_pos_targets.append(exitt)
             my_yaw_angle_targets.append(a)   
         
@@ -140,7 +140,7 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
             stage+=1
             pos_target = my_pos_targets[stage].copy()
             
-        #  pos_target = [0,1,1]
+        #  pos_target = [0,0,1]
         # END OF TODO
 
         # TODO: use PID controllers to steer the drone
@@ -149,12 +149,16 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
         desired_z = pos_target[2]
         
         alpha = np.radians(-current_orien[2])
-        desired_xR = desired_x*np.cos(alpha) - desired_y*np.sin(alpha)
-        desired_yR = desired_x*np.sin(alpha) + desired_y*np.cos(alpha)
-        current_posR = [current_pos[0]*np.cos(alpha) - current_pos[1]*np.sin(alpha),
-                        current_pos[0]*np.sin(alpha) + current_pos[1]*np.cos(alpha)]
-        previous_posR = [previous_pos[0]*np.cos(alpha) - previous_pos[1]*np.sin(alpha),
-                        previous_pos[0]*np.sin(alpha) + previous_pos[1]*np.cos(alpha)]
+        alpha = np.radians(-current_orien[2])
+
+        rotation = np.array([
+            [np.cos(alpha), -np.sin(alpha)],
+            [np.sin(alpha),  np.cos(alpha)]
+        ])
+
+        desired_xR, desired_yR = rotation @ np.array(pos_target[:2])
+        current_posR = rotation @ np.array(current_pos[:2])
+        previous_posR = rotation @ np.array(previous_pos[:2])
         
         desired_thrust = pid_z.output_signal(desired_z, [current_pos[2], previous_pos[2]])#3.2496
         desired_pitch = pid_x.output_signal(desired_xR, [current_posR[0], previous_posR[0]])

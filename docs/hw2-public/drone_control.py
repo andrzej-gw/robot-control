@@ -98,6 +98,8 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
     )
 
     # TODO: Define additional variables if needed
+    
+    # I create my own targets, for gates I create target 0.5 before and 0.5 after the gate, I turn the drone when approaching point before gate
     my_pos_targets = []
     my_yaw_angle_targets = []
     for i, p, a in zip(range(5), pos_targets, yaw_angle_targets):
@@ -120,7 +122,7 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
             my_pos_targets.append(p)
             my_yaw_angle_targets.append(a)
                  
-    stage = 0
+    stage = 0 # which target is actual
     # END OF TODO
 
     for _ in range(SIM_TIME):
@@ -136,11 +138,13 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
         
         # check if we have reached target
         pos_target = my_pos_targets[stage].copy()
-        if np.linalg.norm(np.array(current_pos) - np.array(my_pos_targets[stage])) < 0.3 and stage+1<len(my_pos_targets):
+        # 0.3 for more smooth passage 0.2 for more accurate
+        if np.linalg.norm(np.array(current_pos) - np.array(my_pos_targets[stage])) < 0.2 and stage+1<len(my_pos_targets):
+            # if I reached target I go to next one
             stage+=1
             pos_target = my_pos_targets[stage].copy()
             
-        #  pos_target = [0,0,1]
+        #  pos_target = [0,0,1] # for debuging purposes - stays at starting point
         # END OF TODO
 
         # TODO: use PID controllers to steer the drone
@@ -156,11 +160,12 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
             [np.sin(alpha),  np.cos(alpha)]
         ])
 
+        # rotated according to yaw rotation
         desired_xR, desired_yR = rotation @ np.array(pos_target[:2])
         current_posR = rotation @ np.array(current_pos[:2])
         previous_posR = rotation @ np.array(previous_pos[:2])
         
-        desired_thrust = pid_z.output_signal(desired_z, [current_pos[2], previous_pos[2]])#3.2496
+        desired_thrust = pid_z.output_signal(desired_z, [current_pos[2], previous_pos[2]]) #3.2496 - original
         desired_pitch = pid_x.output_signal(desired_xR, [current_posR[0], previous_posR[0]])
         desired_roll = -pid_y.output_signal(desired_yR, [current_posR[1], previous_posR[1]])
         desired_yaw = my_yaw_angle_targets[stage]

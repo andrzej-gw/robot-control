@@ -22,18 +22,12 @@ class PID:
         error_prev = commanded_variable - sensor_readings[1]
         error_der = (error-error_prev)/self.sensor_period
         
+        # for integral I use last 200 observations
         self.sum_errors -= self.last_errors[self.i]
         self.last_errors[self.i] = error*self.sensor_period
         self.sum_errors += self.last_errors[self.i]
         self.i = (self.i+1)%200
         error_int = self.sum_errors
-        
-        #  print(" "*50+"error", error)
-        #  print(" "*50, self.gain_prop*error)
-        #  print(" "*50, self.gain_der*error_der)
-        #  print(" "*50, self.gain_int*error_int)
-        #  print("x"*50, self.sensor_period)
-        #  print()
         
         output = self.gain_prop*error + self.gain_der*error_der + self.gain_int*error_int
         

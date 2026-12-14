@@ -56,17 +56,17 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
 
     # TODO: Design PID control
     pid_roll = PID(
-        gain_prop = 0.22, gain_der = 0.08, gain_int = 0.0,
+        gain_prop = 0.1, gain_der = 0.03, gain_int = 0.0,
         sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
     pid_pitch = PID(
-        gain_prop = 0.22, gain_der = 0.08, gain_int = 0.0,
+        gain_prop = 0.1, gain_der = 0.03, gain_int = 0.0,
         sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
 
     pid_yaw = PID(
-        gain_prop = 0.05, gain_der = 0.1, gain_int = 0.0,
+        gain_prop = 0.1, gain_der = 0.03, gain_int = 0.0,
         sensor_period = model.opt.timestep, output_limits=(-10, 10)
     )
     
@@ -148,8 +148,17 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
         # END OF TODO
 
         # TODO: use PID controllers to steer the drone
-        desired_x = pos_target[0]
-        desired_y = pos_target[1]
+        
+        MAX_ERROR = 0.5
+
+        error = np.array(pos_target[:2]) - np.array(current_pos[:2])
+        distance = np.linalg.norm(error)
+
+        if distance > MAX_ERROR:
+            error *= MAX_ERROR / distance
+
+        target_xy = np.array(current_pos[:2]) + error
+        
         desired_z = pos_target[2]
         
         alpha = np.radians(-current_orien[2])
@@ -160,7 +169,7 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
         ])
 
         # rotated according to yaw rotation
-        desired_xR, desired_yR = rotation @ np.array(pos_target[:2])
+        desired_xR, desired_yR = rotation @ target_xy
         current_posR = rotation @ np.array(current_pos[:2])
         previous_posR = rotation @ np.array(previous_pos[:2])
         

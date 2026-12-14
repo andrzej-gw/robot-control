@@ -153,7 +153,6 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
         desired_z = pos_target[2]
         
         alpha = np.radians(-current_orien[2])
-        alpha = np.radians(-current_orien[2])
 
         rotation = np.array([
             [np.cos(alpha), -np.sin(alpha)],

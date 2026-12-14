@@ -166,6 +166,7 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
         previous_posR = rotation @ np.array(previous_pos[:2])
         
         desired_thrust = pid_z.output_signal(desired_z, [current_pos[2], previous_pos[2]]) #3.2496 - original
+        desired_thrust /= np.cos(np.radians(current_orien[0])) * np.cos(np.radians(current_orien[1]))
         desired_pitch = pid_x.output_signal(desired_xR, [current_posR[0], previous_posR[0]])
         desired_roll = -pid_y.output_signal(desired_yR, [current_posR[1], previous_posR[1]])
         desired_yaw = my_yaw_angle_targets[stage]

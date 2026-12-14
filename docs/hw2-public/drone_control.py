@@ -170,9 +170,21 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
         desired_roll = -pid_y.output_signal(desired_yR, [current_posR[1], previous_posR[1]])
         desired_yaw = my_yaw_angle_targets[stage]
 
+        def wrap_angle(angle):
+            return (angle + 180) % 360 - 180
+
+        yaw = current_orien[2]
+        previous_yaw = previous_orien[2]
+
+        yaw_error = wrap_angle(desired_yaw - yaw)
+        yaw_delta = wrap_angle(yaw - previous_yaw)
+
+        yaw_thrust = pid_yaw.output_signal(
+            yaw + yaw_error,
+            [yaw, yaw - yaw_delta]
+        )
         roll_thrust = -pid_roll.output_signal(desired_roll, [current_orien[0], previous_orien[0]])
         pitch_thrust = -pid_pitch.output_signal(desired_pitch, [current_orien[1], previous_orien[1]])
-        yaw_thrust = pid_yaw.output_signal(desired_yaw, [current_orien[2], previous_orien[2]])
         # END OF TODO
 
         # For debugging purposes you can uncomment, but keep in mind that this slows down the simulation

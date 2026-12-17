@@ -149,15 +149,30 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
 
         # TODO: use PID controllers to steer the drone
         
-        MAX_ERROR = 0.5
+        # we follow the line with lookahead tracking
+        LOOKAHEAD = 0.5
 
-        error = np.array(pos_target[:2]) - np.array(current_pos[:2])
-        distance = np.linalg.norm(error)
+        if stage > 0:
+            start = np.array(my_pos_targets[stage - 1])
+            end = np.array(my_pos_targets[stage])
+            position = np.array(current_pos)
 
-        if distance > MAX_ERROR:
-            error *= MAX_ERROR / distance
+            direction = end - start
+            length = np.linalg.norm(direction)
 
-        target_xy = np.array(current_pos[:2]) + error
+            if length > 0:
+                direction /= length
+
+                # Projection of position on line
+                progress = np.dot(position - start, direction)
+
+                # Moving target
+                target_progress = np.clip(
+                    progress + LOOKAHEAD, 0, length
+                )
+
+                pos_target = start + target_progress * direction
+        
         
         desired_z = pos_target[2]
         
@@ -169,7 +184,7 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
         ])
 
         # rotated according to yaw rotation
-        desired_xR, desired_yR = rotation @ target_xy
+        desired_xR, desired_yR = rotation @ np.array(pos_target[:2])
         current_posR = rotation @ np.array(current_pos[:2])
         previous_posR = rotation @ np.array(previous_pos[:2])
         

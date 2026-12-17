@@ -9,6 +9,8 @@ class PID:
         self.sensor_period = sensor_period
         # TODO: define additional attributes you might need
         self.output_limits = output_limits
+        # for integral error, I decided to use last 200 rather than all error from the start, because after long flight in one direction an then
+        # change of the target to new one (in different direction) I would get very big accumulated error
         self.last_errors = [0]*200
         self.i = 0
         self.sum_errors = 0

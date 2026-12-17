@@ -99,7 +99,8 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
 
     # TODO: Define additional variables if needed
     
-    # I create my own targets, for gates I create target 0.5 before and 0.5 after the gate, I turn the drone when approaching point before gate
+    # I create my own targets, for gates I create target 0.5 before and 0.5 after the gate
+    # I rotate the drone when approaching point before gate to match gate rotation
     my_pos_targets = []
     my_yaw_angle_targets = []
     for i, p, a in zip(range(5), pos_targets, yaw_angle_targets):
@@ -122,7 +123,7 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
             my_pos_targets.append(p)
             my_yaw_angle_targets.append(a)
                  
-    stage = 0 # which target is actual
+    stage = 0 # curret target idx
     # END OF TODO
 
     for _ in range(SIM_TIME):
@@ -149,8 +150,9 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
 
         # TODO: use PID controllers to steer the drone
         
-        # we follow the line with lookahead tracking
-        LOOKAHEAD = 0.3
+        # we follow the track - connecting my_pos_targets with lookahead tracking
+        # so our target is point on track, LOOKAHEAD further than our position (projected on track)
+        LOOKAHEAD = 0.3 # smaller = slower, more precise
 
         if stage > 0:
             start = np.array(my_pos_targets[stage - 1])
@@ -173,7 +175,6 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
 
                 pos_target = start + target_progress * direction
         
-        
         desired_z = pos_target[2]
         
         alpha = np.radians(-current_orien[2])
@@ -183,13 +184,13 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
             [np.sin(alpha),  np.cos(alpha)]
         ])
 
-        # rotated according to yaw rotation
+        # I rotate desired and current x, y, by yaw, so pitching changes new x, and rolling new y. Z stays the same
         desired_xR, desired_yR = rotation @ np.array(pos_target[:2])
         current_posR = rotation @ np.array(current_pos[:2])
         previous_posR = rotation @ np.array(previous_pos[:2])
         
         desired_thrust = pid_z.output_signal(desired_z, [current_pos[2], previous_pos[2]]) #3.2496 - original
-        desired_thrust /= np.cos(np.radians(current_orien[0])) * np.cos(np.radians(current_orien[1]))
+        desired_thrust /= np.cos(np.radians(current_orien[0])) * np.cos(np.radians(current_orien[1])) # when drone is tilted we need more thrust to keep z
         desired_pitch = pid_x.output_signal(desired_xR, [current_posR[0], previous_posR[0]])
         desired_roll = -pid_y.output_signal(desired_yR, [current_posR[1], previous_posR[1]])
         desired_yaw = my_yaw_angle_targets[stage]
@@ -200,6 +201,8 @@ def run_single_task(model, data, view, *, wind: bool, rotated_gates: bool, rende
         yaw = current_orien[2]
         previous_yaw = previous_orien[2]
 
+        # for yaw we need to be careful with error - to not be over 360
+        # there is no need for that with pitch and roll, because we work in small ranges
         yaw_error = wrap_angle(desired_yaw - yaw)
         yaw_delta = wrap_angle(yaw - previous_yaw)
 
